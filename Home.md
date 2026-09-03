@@ -7,6 +7,13 @@ Here you can find all relevant documents for this skill's development, including
 
 ***
 
+# 信息来源与周报结构
+
+- [[Data Sources]] — 信息来源（RSS 源、排行榜、市场数据等数据治理规则）
+- [[Report Structure]] — 周报结构（报告字段与板块组织）
+
+***
+
 # 代码审查（对抗式审查）
 
 - [[AI Weekly Adversarial Review]] — 初次对抗式安全/健壮性审查报告
@@ -16,11 +23,5 @@ Here you can find all relevant documents for this skill's development, including
 
 # 优化方案（Optimization Plan）
 
-- [[AI Weekly Optimization Plan]] — ai-weekly 网站优化方案（市场板块 M0–M3、趋势洞察×本周 等落地规划）
+- [[AI Weekly Optimization Plan]] — ai-weekly v2.0.0 优化方案（市场板块 M0–M3、趋势洞察×本周 等落地规划）
 
-***
-
-# 信息来源与周报结构
-
-- [[Data Sources]] — 信息来源（RSS 源、排行榜、市场数据等数据治理规则）
-- [[Report Structure]] — 周报结构（报告字段与板块组织）
