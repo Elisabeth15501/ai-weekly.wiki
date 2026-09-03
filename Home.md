@@ -14,14 +14,15 @@ Here you can find all relevant documents for this skill's development, including
 
 ***
 
+# 优化方案（Optimization Plan）
+
+- [[AI Weekly Optimization Plan]] — ai-weekly v2.0.0 优化方案（市场板块 M0–M3、趋势洞察×本周 等落地规划）
+
+***
+
 # 代码审查（对抗式审查）
 
 - [[AI Weekly Adversarial Review]] — 初次对抗式安全/健壮性审查报告
 - [[AI Weekly Adversarial Review 2026-09-02]] — 第二轮对抗式审查报告（2026-09-02），对应 v3.3.1 封版所闭环的 C1/R1–R6/S1/S2/N2 各项
 
-***
-
-# 优化方案（Optimization Plan）
-
-- [[AI Weekly Optimization Plan]] — ai-weekly v2.0.0 优化方案（市场板块 M0–M3、趋势洞察×本周 等落地规划）
 
