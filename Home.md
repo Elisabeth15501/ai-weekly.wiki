@@ -16,7 +16,7 @@ Here you can find all relevant documents for this skill's development, including
 
 # 优化方案（Optimization Plan）
 
-- [[AI Weekly Optimization Plan]] — ai-weekly v2.0.0 优化方案（市场板块 M0–M3、趋势洞察×本周 等落地规划）
+- [[AI Weekly Optimization Plan]] — ai-weekly v2.0.0 - v3.0.0 优化方案（市场板块 M0–M3、趋势洞察×本周 等落地规划）
 
 ***
 
