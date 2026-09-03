@@ -4,3 +4,10 @@ Here you can find all relevant documents for this skill's development, including
 ***
 # 欢迎来到ai-weekly的wiki！
 这里你可以看到ai-weekly开发相关文件，包括信息来源、报告结构、开发计划、推送事项以及代码审查结果。
+
+***
+
+# 代码审查（对抗式审查）
+
+- [[AI Weekly Adversarial Review]] — 初次对抗式安全/健壮性审查报告
+- [[AI Weekly Adversarial Review 2026-09-02]] — 第二轮对抗式审查报告（2026-09-02），对应 v3.3.1 封版所闭环的 C1/R1–R6/S1/S2/N2 各项
