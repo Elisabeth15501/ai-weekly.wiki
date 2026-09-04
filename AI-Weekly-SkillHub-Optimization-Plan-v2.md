@@ -45,12 +45,12 @@
 
 | 已落地项 | 关联问题 | 当前状态 |
 |---|---|---|
-| 飞书 Webhook 推送（`delivery/feishu_bot.py`） | P0-1 | ✅ 已落地，但网页托管仍依赖 GitHub Pages |
+| 飞书 Webhook 推送（`delivery/feishu_bot.py`） | P0-1 | ✅ 已落地，网页托管支持多后端（github-pages/tencent-cos/vercel/netlify/cloudflare-pages/local），已去 GitHub 强依赖（commit `c5d65d3`） |
 | 每周周一 09:00 automation | P0-1 | ✅ 已落地（`automation-1786473641685`） |
 | 国内/国外双源 RSS 抓取 | P0-3 | ✅ 已落地，国外源失败时回退快照 |
 | 单文件 HTML 交付 | — | ✅ 已落地 |
 | 对抗式审查 C1/R1-R6/S1/S2/N2 | — | ✅ 已闭环，verify 31/31 / test 21 / validate 24/24 |
-| 排行榜多源池 + 快照兜底 | P0-3 | ✅ 已落地，但国内直连仍不稳定 |
+| 排行榜多源池 + 快照兜底 | P0-3 | ✅ 已落地，新增国内镜像 `URL_REWRITES`（hf-mirror 等）+ `_http_get_fallback` 自动回退（commit `c5d65d3`） |
 
 ---
 
@@ -75,6 +75,10 @@
 - 测试三种托管方式各部署一次，确认链接可达
 - `validate_report.py` 加 `check_deploy_config`：未配置部署方式时给出明确引导而非静默失败
 
+**状态：✅ 已落地（commit `c5d65d3`，2026-09-04）** —— `scripts/deploy.py` 统一入口 +
+`publish.py --deploy-to` + `run_report.sh deploy` 改调 `deploy.py`；非 github-pages 后端无需配置 GitHub，
+飞书卡片 `view_url` 与部署后端解耦。附 `delivery/deploy_config.example.json` 配置示例。
+
 ---
 
 #### P0-2：修复 `model_profiles.json` 准确性——清除无来源锚点的未发布模型
@@ -92,6 +96,11 @@
 **验证方式**：
 - 清理后重跑周报，确认排行榜不含未验证模型
 - `validate_report.py` 新增校验通过
+
+**状态：✅ 已落地（commit `c5d65d3`）** —— `scripts/validate_models.py`（`--fix`/`--check`）将 15 条
+无来源推测条目（`source=榜单自动抓取·未联网核实`）移入 `model_profiles_unverified.json`，主表 72→57 条全部
+`verified=true`（Claude Opus 5 / GPT-5.6 Sol 等已联网核实为真实模型，保留）；`model_meta._apply_profile_as_truth`
+加 P0-2 守护跳过 `verified=false`；`validate_report.py` 新增 `check_model_profiles_accuracy`（校验 24/24 → 25/25 全过）。
 
 ---
 
@@ -112,6 +121,11 @@
 **验证方式**：
 - 在国内网络环境下测试各镜像可达性
 - 排行榜部分实时 + 部分镜像 + 部分快照，验证降级逻辑正确
+
+**状态：✅ 已落地（commit `c5d65d3`）** —— `leaderboard_sources.py` 新增 `URL_REWRITES`
+（HF/LMArena/AA 主源 → hf-mirror.com 等国内镜像）+ `_http_get_fallback` 主源失败自动回退镜像，
+全失败抛异常让 `fetch_*` 走快照兜底；`HF_MIRROR`/`AA_MIRROR`/`LM_MIRROR` 环境变量可覆盖。
+新增 `scripts/leaderboard_diagnose.py` 诊断工具（逐源探测可达性 + 镜像回退命中统计）。
 
 ---
 
