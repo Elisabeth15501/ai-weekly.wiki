@@ -31,9 +31,9 @@
 | **P0-1** | **用户** | "让部署到飞书不用折腾 GitHub"——飞书卡片链接需要网页托管，目前只走 GitHub Pages，需要手动配 PAT、push gh-pages、切换 Pages 源 | 🔴 高 |
 | **P0-2** | **评测-accuracy** | `model_profiles.json` 含有 GPT-5.6 Sol、Claude Opus 5 等**无真实来源锚点的未发布模型**，违反"不要凭训练数据脑补数字"硬规则 | 🔴 高 |
 | **P0-3** | **用户** | "解决国内网抓取不了部分海外信息源问题"——LMArena / HuggingFace / Artificial Analysis 国内直连不稳定，排行榜实时数据经常回退到旧快照 | 🔴 高 |
-| **P1-1** | **评测-trigger** | 触发词仅在 metadata 中列出，**缺乏对话级使用示例**——用户不知道该说什么话才能"一句话生成周报" | 🟡 中 |
-| **P1-2** | **评测-antiPatternFaq** | FAQ 分散在多处（README / SKILL.md / changelog），**缺少独立 FAQ 文档**，用户遇到问题需跨文件搜索 | 🟡 中 |
-| **P1-3** | **评测-usability** | 趋势线空白（需累积 2 周数据）、`feishu_config.json` 被 gitignore 需手动创建、GitHub Pages 部署三步（PAT / push / Pages 源切换） | 🟡 中 |
+| **P1-1** | **评测-trigger** | 触发词仅在 metadata 中列出，**缺乏对话级使用示例**——用户不知道该说什么话才能"一句话生成周报" | ✅ 已完成（`94921b5`） |
+| **P1-2** | **评测-antiPatternFaq** | FAQ 分散在多处（README / SKILL.md / changelog），**缺少独立 FAQ 文档**，用户遇到问题需跨文件搜索 | ✅ 已完成（`94921b5`） |
+| **P1-3** | **评测-usability** | 趋势线空白（需累积 2 周数据）、`feishu_config.json` 被 gitignore 需手动创建、GitHub Pages 部署三步（PAT / push / Pages 源切换） | ✅ 已完成（`94921b5`） |
 | **P1-4** | **评测-errorHandling** | 部分错误提示过于专业（如 `ble001 noqa`、`GIT_CONFIG_*`），普通用户难以理解如何解决 | 🟡 中 |
 | **P2-1** | **评测-boundary** | 部分限制分散在各处，缺少集中声明（新闻条数上限、HTML 体积、排行榜模型数上限等） | 🟢 低 |
 
@@ -51,6 +51,9 @@
 | 单文件 HTML 交付 | — | ✅ 已落地 |
 | 对抗式审查 C1/R1-R6/S1/S2/N2 | — | ✅ 已闭环，verify 31/31 / test 21 / validate 24/24 |
 | 排行榜多源池 + 快照兜底 | P0-3 | ✅ 已落地，新增国内镜像 `URL_REWRITES`（hf-mirror 等）+ `_http_get_fallback` 自动回退（commit `c5d65d3`） |
+| SKILL.md「快速开始」对话示例区（5 个真实示例） | P1-1 | ✅ 已落地（commit `94921b5`） |
+| 独立 `references/FAQ.md`（九节 + 排错速查表） | P1-2 | ✅ 已落地（commit `94921b5`） |
+| 交互式 `scripts/init_feishu_config.py`（webhook/connector 双模式 + 校验） | P1-3 | ✅ 已落地（commit `94921b5`） |
 
 ---
 
@@ -131,7 +134,7 @@
 
 ### 第二层：P1 体验级（1–2 个月内，提升转化率和口碑）
 
-#### P1-1：新增对话级使用示例——"一句话生成周报"
+#### P1-1：新增对话级使用示例——"一句话生成周报" ✅ 已完成（`94921b5`）
 
 **现状**：SKILL.md 列了触发词（AI周报、weekly AI report 等），但缺少**真实对话示例**，新用户不知道该怎么说才能让 Skill 自动激活。
 
@@ -156,7 +159,7 @@
 
 ---
 
-#### P1-2：独立 FAQ 文档——集中常见问题解答
+#### P1-2：独立 FAQ 文档——集中常见问题解答 ✅ 已完成（`94921b5`）
 
 **现状**：FAQ 分散在 README「排错」章节、SKILL.md 各节、CHANGELOG 中，用户遇到问题需跨文件搜索。
 
@@ -178,7 +181,7 @@
 
 ---
 
-#### P1-3：简化飞书配置流程——从「手动创建」到「一键复制」
+#### P1-3：简化飞书配置流程——从「手动创建」到「一键复制」 ✅ 已完成（`94921b5`）
 
 **现状**：`feishu_config.json` 被 gitignore，首次安装需手动创建，用户不知道要填什么。
 
