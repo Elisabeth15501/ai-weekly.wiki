@@ -14,9 +14,10 @@ Here you can find all relevant documents for this skill's development, including
 
 ***
 
-# 优化方案（Optimization Plan）
+# 优化方案（Optimization Plans）
 
-- [[AI Weekly Optimization Plan]] — ai-weekly v2.0.0 - v3.0.0 优化方案（市场板块 M0–M3、趋势洞察×本周 等落地规划）
+- [[AI Weekly Optimization Plan]] — 初版优化方案（v1.0→v3.3.1，市场板块/排行榜/工程债/跨Agent）
+- [[AI Weekly SkillHub Optimization Plan v2]] — 评测驱动优化方案（v3.3.1→v3.5.0，SkillHub 5 维度评测 + 用户痛点）
 
 ***
 
