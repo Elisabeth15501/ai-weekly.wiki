@@ -54,6 +54,11 @@
 | SKILL.md「快速开始」对话示例区（5 个真实示例） | P1-1 | ✅ 已落地（commit `94921b5`） |
 | 独立 `references/FAQ.md`（九节 + 排错速查表） | P1-2 | ✅ 已落地（commit `94921b5`） |
 | 交互式 `scripts/init_feishu_config.py`（webhook/connector 双模式 + 校验） | P1-3 | ✅ 已落地（commit `94921b5`） |
+| ERR-* 错误码体系 + `UserFacingError`（含解决步骤） | P1-4 | ✅ 已落地（commit `1c0cebc`） |
+| `scripts/aiweekly/const.py` 硬约束常量集中声明 | P2-1 | ✅ 已落地（commit `1c0cebc`） |
+| `scripts/validate_checks/constraints.py` 事后审计 | P2-1 | ✅ 已落地（commit `1c0cebc`） |
+| SKILL.md「硬约束」小节 + README「已知限制」补充 | P2-2 | ✅ 已落地（commit `1c0cebc`） |
+| manifest.json 版本 3.4.0 + features 字段 | P2-3 | ✅ 已落地（commit `1c0cebc`） |
 
 ---
 
@@ -198,7 +203,7 @@
 
 ### 第三层：P2 完善级（持续迭代）
 
-#### P2-1：错误提示人性化——降低理解门槛
+#### P2-1：错误提示人性化——降低理解门槛 ✅ 已完成（`1c0cebc`）
 
 **现状**：部分错误提示包含技术术语（`ble001 noqa`、`GIT_CONFIG_*`），普通用户难以理解。
 
