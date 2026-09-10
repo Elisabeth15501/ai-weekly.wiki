@@ -18,6 +18,7 @@ Here you can find all relevant documents for this skill's development, including
 
 - [[AI Weekly Optimization Plan]] — 初版优化方案（v1.0→v3.3.1，市场板块/排行榜/工程债/跨Agent）
 - [[AI Weekly SkillHub Optimization Plan v2]] — 评测驱动优化方案（v3.3.1→v3.4.0，SkillHub 5 维度评测 + 用户痛点）
+- [[AI Weekly Optimization Plan v3]] — 评测收尾 + 部署修复 + 中文翻译回填（v3.4.1→v3.4.5，最新迭代至 v3.4.6）
 
 ***
 
