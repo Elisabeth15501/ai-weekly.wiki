@@ -20,7 +20,7 @@ Here you can find all relevant documents for this skill's development, including
 - [[AI Weekly Optimization Plan v2]] — 评测驱动优化方案（v3.3.1→v3.4.0，SkillHub 5 维度评测 + 用户痛点）
 - [[AI Weekly Optimization Plan v3]] — 评测收尾 + 部署修复 + 中文翻译回填（v3.4.1→v3.4.5，最新迭代至 v3.4.6）
 - [[AI Weekly Optimization Plan v4]] — 对标 v3.4.6 评测（总分 4.73→目标 4.90）：数据可信 + 周报 Diff + 文档补分（v3.4.6→v3.5.x）
-- [[AI Weekly Optimization Plan v5]] — 安全整改闭环 + 代码审查落地 + 三问定案（v3.6.1→v4.0.0，2026-09-24；P0 全闭环 + P1 门禁/XSS/页脚对齐 2026-09-25；**P2 代码健康 7 项全完成（`1b700c4`）**；**P3-1 SKILL.md 瘦身完成（`b505241`）**）
+ - [[AI Weekly Optimization Plan v5]] — 安全整改闭环 + 代码审查落地 + 三问定案（v3.6.1→v4.0.0；P0 全闭环 2026-09-25 + P1 门禁/XSS/页脚对齐 2026-09-25；**P2 代码健康 7 项全完成（`1b700c4`）**；**P3-1 SKILL.md 瘦身完成（`b505241`）**；v4.0.0 已于 2026-09-25 bump+SkillHub 发布待审，Tp4 量化受阻）
 
 ***
 
