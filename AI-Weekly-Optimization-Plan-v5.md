@@ -6,7 +6,7 @@
 > - `outputs/ai-weekly-v4.0.0-安全整改方案-2026-09-24.md`（应对 ClawHub 231 条 Findings）
 > - `deliverables/gstack/code-review-ai-weekly-2026-09-24.md`（安全审计 + Clean Code + 对抗式审查，含第三阶段客户端模板面）
 >
-> 适用对象：`Elisabeth15501/ai-weekly` 仓库。当前线头状态：**v3.6.1 → v4.0.0 整改进行中**；P0 安全闭环（含 P0-4 argv token、P0-5 classic PAT 撤销）已于 2026-09-25 全部闭合并推送 `1911d1b`；P1 合规门禁（防复发核心）已于 2026-09-25 落地并推送 `1435750`（独立门禁 skill + XSS 守护加固 + 页脚来源对齐）；**P2 代码健康（P2-1…P2-7 全 7 项）已于 2026-09-25 完成并推送 `1b700c4`**（canon 下沉灭循环依赖 / 快照子系统拆出 / 阈值单一来源 / 去硬编码路径 / 清死代码）；剩余 P1-2 发布后扫描实测待发、bump v4.0.0 待用户拍板。
+> 适用对象：`Elisabeth15501/ai-weekly` 仓库。当前线头状态：**v3.6.1 → v4.0.0 整改进行中**；P0 安全闭环（含 P0-4 argv token、P0-5 classic PAT 撤销）已于 2026-09-25 全部闭合并推送 `1911d1b`；P1 合规门禁（防复发核心）已于 2026-09-25 落地并推送 `1435750`（独立门禁 skill + XSS 守护加固 + 页脚来源对齐）；**P2 代码健康（P2-1…P2-7 全 7 项）已于 2026-09-25 完成并推送 `1b700c4`**；**P3-1 SKILL.md 瘦身已于 2026-09-25 完成并推送 `b505241`**（~16k→约 2.6k tokens，完整版迁 `references/SKILL_full.md`）；剩余 P1-2 发布后扫描实测待发、bump v4.0.0 待用户拍板、P3-2/3/4 未启动。
 
 ---
 
@@ -137,9 +137,10 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 
 ### P3 · 分发与可发现性
 
-**P3-1 SKILL.md 瘦身（15.7k → ~2.3k tokens）**
+**P3-1 SKILL.md 瘦身（15.7k → ~2.3k tokens）** ✅ **已完成（2026-09-25，commit `b505241`）**
 - 依据：三问定案 §3.4、§4 #4（aihot 是现成答案；ClawHub 有 8192 token 上限）。
-- 动作：slug 版保留精简入口，完整版放 GitHub；与 §10.1 声明面联动。
+- 动作：SKILL.md 由 ~64KB（~16k tokens）精简为 ~12KB（约 2.6k tokens，低于 8192 上限），保留全部运行时关键规则（零脑补/不编造、XSS 守护、合规与免责、网络自适应降级、关键命令、硬规则、本周看点要求）与触发词；完整内容精确复制至 `references/SKILL_full.md`（随仓库 GitHub 可访问），第十节声明面补充该文件，声明面对齐未丢失；`version` 维持 3.6.1（bump v4.0.0 待用户拍板，本次未动）。
+- 验收：frontmatter YAML 解析通过；token 估计约 2.6k（84% 缩减）；触发能力不变。
 
 **P3-2 `dingtalk_bot.py` 补第 3 通道**
 - 依据：三问定案 §2、§4 #3（`delivery/` 零实现，README 仅口头提及）。
@@ -206,6 +207,6 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 - [x] 单测 50 passed（11 新 + 39 旧）；合规门禁无 BLOCKER/WARN（全仓 100 文件 exit 0）
 - [ ] jsdom A/B：pre VULNERABLE（结构注入 >0）/ post CLEAN（0）— P0 已归档，本轮未重跑
 - [x] Clean Code 红项 6→0；无循环依赖延迟 import（P2-1 `canon.py` 叶子化）；无零引用模块（P2-3 删 `types.py` + `errors.py` 4 工厂）；`leaderboard.py` 725→592 行（P2-4 拆 `leaderboard_snapshot.py`）；阈值单一来源 `const.py`（P2-5）；去硬编码路径（P2-7 `AIWEEKLY_WS_SNAPSHOT`）— 全部 `1b700c4`
-- [ ] SKILL.md slug 版 ≤ ~8k tokens；钉钉通道可推送
+- [x] SKILL.md slug 版 ≤ ~8k tokens（实际约 2.6k，`b505241`）；钉钉通道可推送（P3-2 待做）
 - [ ] `git archive HEAD` 发布面 0 泄漏敏感文件；声明面 0 遗漏
 - [ ] Go/No-Go → 🟢（待 P1-2 发布实测后），方可发布新一轮
