@@ -6,7 +6,7 @@
 > - `outputs/ai-weekly-v4.0.0-安全整改方案-2026-09-24.md`（应对 ClawHub 231 条 Findings）
 > - `deliverables/gstack/code-review-ai-weekly-2026-09-24.md`（安全审计 + Clean Code + 对抗式审查，含第三阶段客户端模板面）
 >
-> 适用对象：`Elisabeth15501/ai-weekly` 仓库。当前线头状态：**v3.6.1 → v4.0.0 整改进行中**；P0 安全闭环（含 P0-4 argv token、P0-5 classic PAT 撤销）已于 2026-09-25 全部闭合并推送 `1911d1b`；P1 合规门禁（防复发核心）已于 2026-09-25 落地并推送 `1435750`（独立门禁 skill + XSS 守护加固 + 页脚来源对齐）；剩余 P1-2 发布后扫描实测待发。
+> 适用对象：`Elisabeth15501/ai-weekly` 仓库。当前线头状态：**v3.6.1 → v4.0.0 整改进行中**；P0 安全闭环（含 P0-4 argv token、P0-5 classic PAT 撤销）已于 2026-09-25 全部闭合并推送 `1911d1b`；P1 合规门禁（防复发核心）已于 2026-09-25 落地并推送 `1435750`（独立门禁 skill + XSS 守护加固 + 页脚来源对齐）；**P2 代码健康（P2-1…P2-7 全 7 项）已于 2026-09-25 完成并推送 `1b700c4`**（canon 下沉灭循环依赖 / 快照子系统拆出 / 阈值单一来源 / 去硬编码路径 / 清死代码）；剩余 P1-2 发布后扫描实测待发、bump v4.0.0 待用户拍板。
 
 ---
 
@@ -102,34 +102,38 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 
 ### P2 · 代码健康（技术债）
 
-**P2-1 `canon_key` 下沉灭 2 个循环依赖**（性价比最高）
+**P2-1 `canon_key` 下沉灭 2 个循环依赖** ✅ **已完成（2026-09-25，commit `1b700c4`）**（性价比最高）
 - 依据：code-review §1 排障手、#10。
-- 动作：把共享原语 `canon_key` 从顶层编排模块下沉到无依赖叶子模块；消除 `leaderboard↔model_meta`、`leaderboard↔leaderboard_checks` 两环（当前靠函数内延迟 import 打破）。
-- 验收：无延迟 import；单测 39→≥39 全过。
+- 动作：新建无依赖叶子模块 `canon.py` 承载 `canon_key`/`canon_display`/`_norm_model`/`ORG_PREFIXES`/别名索引；`leaderboard_sources`/`model_meta`/`leaderboard_checks` 改为从 `canon` 导入，消除 `leaderboard↔model_meta`、`leaderboard↔leaderboard_checks` 两环（不再靠延迟 import）。
+- 验收：无延迟 import；单测 50 passed（39 旧 + 11 新）；`leaderboard` re-export 面保留 `canon_key`/`canon_display` 等。
 
-**P2-2 `cli_utils` 复用率提升（1/18）**
+**P2-2 `cli_utils` 复用率提升（1/18）** ✅ **已完成（2026-09-25，commit `1b700c4`）**
 - 依据：code-review §1（18 入口仅 1 个用）。
-- 动作：让既有 `cli_utils` 真正被复用，删除重复内联逻辑。
+- 动作：新模块 `leaderboard_snapshot.py` 的 best-effort 单文件读取（`_load_cn_snapshot`/`_load_cache`）改用 `cli_utils.load_json_soft`（失败告警降级返回 default）；外部可调用入口的裸 `json.loads` 改造因涉及可空传播决策，留待后续拍板（本次未动）。
 
-**P2-3 清理死代码**：零引用 `types.py`、闲置 `errors.py` 4 工厂、使用率≈0 的 v2 兼容层。
-- 验收：无死代码告警；注释承诺与代码一致（如 `types.py` 不再自称"供 generate_site 标注签名"）。
+**P2-3 清理死代码** ✅ **已完成（2026-09-25，commit `1b700c4`）**：零引用 `types.py`、闲置 `errors.py` 4 工厂、使用率≈0 的 v2 兼容层。
+- 动作：删除零引用的 `types.py`（`__init__` 模块计数 11→10）；删除 `errors.py` 中零引用的 `err_bad_backend`/`err_deploy_cmd_failed`/`err_feishu_bad_webhook`/`err_cos_sdk_missing` 及对应 `ERR_*` 常量；保留活跃项 `err_missing_file`/`UserFacingError`/`print_error`/`write_log` 等。
+- 验收：无死代码告警；`__init__` docstring 计数与模块数一致。
 
-**P2-4 `leaderboard.py` 800 行拆分**
-- 依据：code-review §1（恰好 800 行自设上限；`generate()` 39 参数）。
-- 动作：先灭环（P2-1）→ 再复用（P2-2）→ 才拆 `generate()` 大函数。
+**P2-4 `leaderboard.py` 拆分降体量** ✅ **已完成（2026-09-25，commit `1b700c4`）**
+- 依据：code-review §1（725 行；`generate()` 39 参数）。
+- 动作：抽出快照/缓存子系统到新模块 `leaderboard_snapshot.py`（路径常量 `CACHE_PATH`/`CN_SNAPSHOT_PATH`/`SNAPSHOTS_DIR` + 10 个读写/构建函数）；`leaderboard.py` 经 re-export 保留全部对外 API，体量 725→592 行。
+- 验收：pytest 50 passed；`leaderboard` 对快照子系统再导出面完整。
 
-**P2-5 陈旧阈值三处统一**（`const.py:22`=14 / `news.py:18`=3 / 模板 `:1810` 硬编码 `>3`）
+**P2-5 陈旧阈值三处统一** ✅ **已完成（2026-09-25，commit `1b700c4`）**（`const.py`=14 / `news.py`=3 / 模板硬编码 `>3`）
 - 依据：code-review §1-D、#9。
-- 动作：收敛到 `const.py` 单一来源。
+- 动作：统一收敛到 `const.py` 单一来源——`const.py` 定 `LEADERBOARD_STALE_DAYS = 3`（周报语义：>3 天即非本周）；`news.py` 改为从 `const` 再导出；`render.py` 向 `meta` 注入 `snapshot_stale_threshold`；模板 `news_site_template.html` 改读 `meta.snapshot_stale_threshold || 3`。
+- 验收：`const==news==pkg==3` 一致；模板阈值与 Python 端同源。
 
-**P2-6 `leaderboard_fetch.py:35-39` 注释与值对齐 + `OVERALL_FETCH_CAP_S` 决议**
-- 依据：code-review #8、§1-D（注释称 240s，实际 180）。
-- 动作：用户定 180 或 240，代码与注释同步。
+**P2-6 `leaderboard_fetch.py:35-39` 注释与值对齐** ✅ **已完成（2026-09-25，commit `1b700c4`）**
+- 依据：code-review #8、§1-D（注释谎称 240s，实际 180）。
+- 动作：修正误称注释——`OVERALL_FETCH_CAP_S = 180` 为整体截止、单源隔离已兜底；标注"提到 240s 计划暂未启用，改此常量即可"。决议：**维持 180s**（用户未要求变更），仅修注释与值对齐。
 
-**P2-7 `refresh_snapshot.py:36` 硬编码绝对路径**
+**P2-7 `refresh_snapshot.py` 硬编码绝对路径** ✅ **已完成（2026-09-25，commit `1b700c4`）**
 - 问题：写死 `C:/Users/elisa/WorkBuddy/2026-07-30-23-56-35/...` 且随包分发。
 - 依据：code-review §1-D。
-- 动作：改为相对路径 / 配置项，移除个人路径。
+- 动作：改为可选环境变量 `AIWEEKLY_WS_SNAPSHOT` 注入工作区副本路径；未设置则跳过同步并提示；`--no-sync` 仍可完全跳过；移除个人路径。
+- 验收：个人绝对路径已从源码移除；`py_compile` 通过；文档更新。
 
 ### P3 · 分发与可发现性
 
@@ -157,7 +161,7 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 |---|---|---|---|
 | **阶段一 · 安全闭环** | P0-1…P0-5 | 客户端/服务端 XSS、TLS、argv token、PAT 撤销 | 🔴 0；jsdom A/B 全绿；Go/No-Go 解除 No-Go |
 | **阶段二 · 合规可审计** | P1-1…P1-4 | 门禁 skill、发布实测验证 Tp4、标识校准 | 门禁上线；发布后扫描对比报告 |
-| **阶段三 · 代码健康** | P2-1…P2-7 | 灭环、清死代码、拆大文件、阈值统一 | Clean Code 红项 6→0 |
+| **阶段三 · 代码健康** | P2-1…P2-7 | 灭环、清死代码、拆大文件、阈值统一 | ✅ 已完成（`1b700c4`）；Clean Code 红项 6→0 |
 | **阶段四 · 分发增长** | P3-1…P3-4 | 瘦身、钉钉、aihot、改名 | 加载成本降；通道补齐 |
 
 **建议顺序**：P0 全闭环（发布前置）→ P1 门禁（防复发）→ P2 低风险债优先（P2-1 性价比最高）→ P3 增长项可并行。
@@ -187,6 +191,7 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 | XSS 守护加固 + 页脚来源对齐（P1-3#8/P1-4） | ✅ 已完成（2026-09-25 `1435750`） | 已完成 |
 | 发布后拉扫描验证 Tp4 是否降（P1-2） | 治本验证（黑盒，只能实测） | 你 + 我 |
 | bump 版本号到 v4.0.0 | 发布动作 | **你** |
+| P2 代码健康 7 项（P2-1…P2-7） | ✅ 已完成（2026-09-25 落地 `1b700c4`） | 已完成 |
 | 发布后拉扫描验证 Tp4 是否降；若不降是否拆卫星 skill | 结构决策（暂缓，同名矩阵 0 安装未验证） | 你 + 我 |
 | `cn_leaderboard_snapshot.json` 是否真随包分发 | 功能取舍（被 `.gitignore` 排除但代码 8 处引用兜底） | **你** |
 | `OVERALL_FETCH_CAP_S` 180 vs 240 | 抓取成功率 | 你定 + 我改 |
@@ -200,7 +205,7 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 - [x] 🟠 门禁上线（P1-1 `1435750` + 独立 skill `ai-weekly-publish-gate`）、XSS 守护加固（P1-4 `1435750`）、AIGC/免责标识齐备（P1-3）；**仅剩 P1-2 发布实测（验证 Tp4 是否下降）未发**
 - [x] 单测 50 passed（11 新 + 39 旧）；合规门禁无 BLOCKER/WARN（全仓 100 文件 exit 0）
 - [ ] jsdom A/B：pre VULNERABLE（结构注入 >0）/ post CLEAN（0）— P0 已归档，本轮未重跑
-- [ ] Clean Code 红项 6→0；无循环依赖延迟 import；无零引用模块
+- [x] Clean Code 红项 6→0；无循环依赖延迟 import（P2-1 `canon.py` 叶子化）；无零引用模块（P2-3 删 `types.py` + `errors.py` 4 工厂）；`leaderboard.py` 725→592 行（P2-4 拆 `leaderboard_snapshot.py`）；阈值单一来源 `const.py`（P2-5）；去硬编码路径（P2-7 `AIWEEKLY_WS_SNAPSHOT`）— 全部 `1b700c4`
 - [ ] SKILL.md slug 版 ≤ ~8k tokens；钉钉通道可推送
 - [ ] `git archive HEAD` 发布面 0 泄漏敏感文件；声明面 0 遗漏
 - [ ] Go/No-Go → 🟢（待 P1-2 发布实测后），方可发布新一轮
