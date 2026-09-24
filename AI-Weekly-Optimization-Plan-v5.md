@@ -6,7 +6,7 @@
 > - `outputs/ai-weekly-v4.0.0-安全整改方案-2026-09-24.md`（应对 ClawHub 231 条 Findings）
 > - `deliverables/gstack/code-review-ai-weekly-2026-09-24.md`（安全审计 + Clean Code + 对抗式审查，含第三阶段客户端模板面）
 >
-> 适用对象：`Elisabeth15501/ai-weekly` 仓库。当前线头状态：**v3.6.1 → v4.0.0 整改进行中**，安全项已大部分落地、客户端模板面本会话已实测闭环，剩余 P1（deploy 凭据）待人工决策。
+> 适用对象：`Elisabeth15501/ai-weekly` 仓库。当前线头状态：**v3.6.1 → v4.0.0 整改进行中**；P0 安全闭环（含 P0-4 argv token、P0-5 classic PAT 撤销）已于 2026-09-25 全部闭合并推送 `1911d1b`；剩余 P1 合规门禁（防复发）待建。
 
 ---
 
@@ -20,9 +20,9 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 | 代码审查（gstack） | 🔴 3 处已实测复现的存储型 XSS + TLS 校验全局关闭；后又发现客户端模板第二套注入面 | XSS 服务端侧 `d756141` 已修、客户端侧 `b51b34a` 已修且本会话 jsdom A/B 全绿；TLS 已恢复 |
 | 三问定案 | 预检门禁该做、外部网站不做、对标学 aihot 瘦身 + embodied 领域收窄 | 门禁尚未建；SKILL.md 未瘦身；钉钉通道缺失 |
 
-**一句话**：真正要改代码的安全问题已基本清零（剩 2 条 deploy 凭据项属于"最后一公里"），但**可发布性**还差三件事——撤 classic PAT、token 不进 argv、以及把"防复发"机制（门禁 + 声明面）固化下来。
+**一句话**：真正要改代码的安全问题已全部清零（XSS×3、TLS、argv token、classic PAT 撤销均落地），但**可发布性**还差两件事——把"防复发"机制（门禁 + 声明面发布实测）固化下来，以及 bump 版本号到 v4.0.0。
 
-**Go / No-Go 现状**：🟡 有条件 Go（🔴 0，但 🟠 两条 deploy 凭据未闭合前不建议公开发布新一轮）。
+**Go / No-Go 现状**：🟢 安全项 Go（🔴 0、P0 全闭环）；🟡 合规门禁（P1-1）与发布实测（P1-2）为防复发项，建议补齐后再发布新一轮。
 
 ---
 
@@ -62,17 +62,17 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 - 动作：已落地 `d756141` 恢复系统默认校验。
 - 验收：33 源 × 开/关校验两轮结果集完全一致、SSL 失败 0、真回归 0。
 
-**P0-4 `deploy_ghpages.py` token 进 git argv**
-- 问题：Critical 数据流 finding #1 表面闭合（改 `Bearer` header），但同文件 push 路径（`deploy_ghpages.py:60-65`）仍把 token 塞进 `-c url...insteadOf` 的 argv，`ps` 可见。
+**P0-4 `deploy_ghpages.py` token 进 git argv** ✅ **已完成（2026-09-25，commit `1911d1b`）**
+- 问题：Critical 数据流 finding #1 表面闭合（改 `Bearer` header），但同文件 push 路径仍把 token 塞进 `-c url...insteadOf` 的 argv，`ps` 可见。
 - 依据：code-review §5 #1、§8.2。
-- 动作：照 `refresh_deploy.py:55-58` 已示范的 `GIT_CONFIG_VALUE_0` env 注入替换 argv 注入。
-- 验收：`ps aux | grep git` 不再出现明文 token。
+- 动作：将 push 凭据注入由 argv（`-c url...insteadOf`）改为 `GIT_CONFIG_*` 环境变量注入（参照 `refresh_deploy.py:55-58`），新增 `_resolve_git_token()` 统一解析凭据；`switch_pages_source()` 同步改用。
+- 验收：5 项机器化测试全绿——令牌只出现在 `GIT_CONFIG_VALUE_0` 环境变量、不进 argv；非 push 命令不注入；无凭据时干净失败。
 
-**P0-5 `.github_token` classic PAT 回落 + 撤销令牌**
-- 问题：`deploy_ghpages.py:51-53` 仍回落消费 `.github_token`；磁盘真有一枚 40 字符 classic PAT（整账号 `repo` 权限、1 年有效、落盘技能目录）。
+**P0-5 `.github_token` classic PAT 回落 + 撤销令牌** ✅ **已完成（2026-09-25，commit `1911d1b` + 用户已撤销令牌并删文件）**
+- 问题：旧代码 `deploy_ghpages.py` 回落消费 `.github_token`；磁盘曾有一枚 40 字符 classic PAT（整账号 `repo` 权限、1 年有效、落盘技能目录）。
 - 依据：code-review §5 #2、v4.0.0 整改方案 §7①（好消息：已被 `.gitignore` 忽略、未进历史、未泄露）。
-- 动作：删除 fallback 分支；**用户到 GitHub 撤销该 token 并删除文件**；代码侧已首选 `gh auth token`。
-- 验收：代码不再读取 `.github_token`；令牌在 GitHub 侧状态为 revoked。
+- 动作：删除 fallback 分支（代码不再读取 `.github_token`）；凭据来源改为 `gh auth token`（OAuth、不落盘）> `$GITHUB_TOKEN`/`$GH_TOKEN`；**用户已于 2026-09-25 在 GitHub 撤销该 classic PAT 并删除本地 `.github_token` 文件**。
+- 验收：代码不再读取 `.github_token`（测试 T4 验证即使文件存在也不被消费）；令牌在 GitHub 侧状态为 revoked；磁盘文件已删除。
 
 ### P1 · 合规与可审计
 
@@ -182,7 +182,7 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 
 | 项 | 性质 | 谁定 |
 |---|---|---|
-| 撤销 classic PAT + 删 `.github_token`（P0-5） | 只有用户能做 | **你** |
+| 撤销 classic PAT + 删 `.github_token`（P0-5） | ✅ 已完成（2026-09-25 撤销令牌+删文件+代码断根 `1911d1b`） | 已完成 |
 | bump 版本号到 v4.0.0 | 发布动作 | **你** |
 | 发布后拉扫描验证 Tp4 是否降；若不降是否拆卫星 skill | 结构决策（暂缓，同名矩阵 0 安装未验证） | 你 + 我 |
 | `cn_leaderboard_snapshot.json` 是否真随包分发 | 功能取舍（被 `.gitignore` 排除但代码 8 处引用兜底） | **你** |
@@ -193,7 +193,7 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 
 ## 7. 验收清单（Definition of Done）
 
-- [ ] 🔴 0：3 处 XSS 全修（服务端+客户端）、TLS 恢复、argv token 消除、classic PAT 撤销
+- [x] 🔴 0：3 处 XSS 全修（服务端+客户端）、TLS 恢复、argv token 消除（env 注入，`1911d1b`）、classic PAT 撤销（用户已撤销+删文件）
 - [ ] 🟠 0 未闭合：门禁上线、声明面发布实测、AIGC/免责标识齐备
 - [ ] 单测 ≥39 passed；端到端质量门禁 25/25；合规门禁无 BLOCKER/WARN
 - [ ] jsdom A/B：pre VULNERABLE（结构注入 >0）/ post CLEAN（0）

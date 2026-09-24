@@ -20,7 +20,7 @@ Here you can find all relevant documents for this skill's development, including
 - [[AI Weekly Optimization Plan v2]] — 评测驱动优化方案（v3.3.1→v3.4.0，SkillHub 5 维度评测 + 用户痛点）
 - [[AI Weekly Optimization Plan v3]] — 评测收尾 + 部署修复 + 中文翻译回填（v3.4.1→v3.4.5，最新迭代至 v3.4.6）
 - [[AI Weekly Optimization Plan v4]] — 对标 v3.4.6 评测（总分 4.73→目标 4.90）：数据可信 + 周报 Diff + 文档补分（v3.4.6→v3.5.x）
-- [[AI Weekly Optimization Plan v5]] — 安全整改闭环 + 代码审查落地 + 三问定案（v3.6.1→v4.0.0，2026-09-24）
+- [[AI Weekly Optimization Plan v5]] — 安全整改闭环 + 代码审查落地 + 三问定案（v3.6.1→v4.0.0，2026-09-24；P0 全闭环 2026-09-25）
 
 ***
 
