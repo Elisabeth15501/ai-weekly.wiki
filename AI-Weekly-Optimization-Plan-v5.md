@@ -1,0 +1,203 @@
+# AI Weekly Optimization Plan v5
+
+> **方案范围**：v3.6.1 → v4.0.0（安全整改闭环 + 代码审查落地 + 三问定案）
+> 版本：2026-09-24 ｜ 基于三份现有资料综合编制：
+> - `outputs/ai-weekly-三问定案-2026-09-23.md`（预检门禁 / 外部网站 / 同类对标）
+> - `outputs/ai-weekly-v4.0.0-安全整改方案-2026-09-24.md`（应对 ClawHub 231 条 Findings）
+> - `deliverables/gstack/code-review-ai-weekly-2026-09-24.md`（安全审计 + Clean Code + 对抗式审查，含第三阶段客户端模板面）
+>
+> 适用对象：`Elisabeth15501/ai-weekly` 仓库。当前线头状态：**v3.6.1 → v4.0.0 整改进行中**，安全项已大部分落地、客户端模板面本会话已实测闭环，剩余 P1（deploy 凭据）待人工决策。
+
+---
+
+## 1. 背景与现状盘点
+
+v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Findings + 本仓库的彻底代码审查。拆开看：
+
+| 来源 | 核心结论 | 当前状态 |
+|---|---|---|
+| ClawHub 231 Findings | 真问题仅 2 条（且同源：凭据形态）；其余 ~229 条是 Tp4「声明与代码不匹配」的系统性误判（声明面只覆盖 99 个随包文件里的 26 个） | 10 个文件已改；回归全过；`.gitattributes` 裁剪已生效 |
+| 代码审查（gstack） | 🔴 3 处已实测复现的存储型 XSS + TLS 校验全局关闭；后又发现客户端模板第二套注入面 | XSS 服务端侧 `d756141` 已修、客户端侧 `b51b34a` 已修且本会话 jsdom A/B 全绿；TLS 已恢复 |
+| 三问定案 | 预检门禁该做、外部网站不做、对标学 aihot 瘦身 + embodied 领域收窄 | 门禁尚未建；SKILL.md 未瘦身；钉钉通道缺失 |
+
+**一句话**：真正要改代码的安全问题已基本清零（剩 2 条 deploy 凭据项属于"最后一公里"），但**可发布性**还差三件事——撤 classic PAT、token 不进 argv、以及把"防复发"机制（门禁 + 声明面）固化下来。
+
+**Go / No-Go 现状**：🟡 有条件 Go（🔴 0，但 🟠 两条 deploy 凭据未闭合前不建议公开发布新一轮）。
+
+---
+
+## 2. 优化目标
+
+| 编号 | 目标 | 成功标准 |
+|---|---|---|
+| **G1 安全闭环** | 所有 🔴/🟠 级安全问题清零，达到可公开发布 | Go/No-Go → 🟢；jsdom A/B：pre VULNERABLE / post CLEAN |
+| **G2 合规可审计** | 私有预检门禁上线 + 声明面完整 + AIGC/免责标识齐备，发布审核可追溯、可防复发 | 门禁拦截 BLOCK 词族；发布后拉扫描对比 Tp4 条数 |
+| **G3 代码健康** | 消除循环依赖、重复实现、零引用模块；单文件 ≤800 行；阈值单一来源 | Clean Code 红项 6→0；无延迟 import |
+| **G4 分发与可发现性** | SKILL.md 瘦身降加载成本；补齐钉钉通道；可选 aihot 源；改名避撞车 | SKILL.md slug 版 ≤ ~8k tokens；钉钉可推送 |
+| **G5 可持续运营** | 门禁回灌闭环 + 自动化周期巡检，把痛点固化成机制 | automation 周期跑门禁 + 双周巡检 |
+
+---
+
+## 3. 具体改进点（按优先级）
+
+每条含：**问题 → 依据 → 改进动作 → 验收**。
+
+### P0 · 安全闭环（发布前置条件）
+
+**P0-1 客户端模板注入面（renderInsights 覆盖服务端预渲染）**
+- 问题：`renderInsights()` 在 `DOMContentLoaded` 用 `innerHTML` 整体覆盖服务端已转义的预渲染，使服务端修复在浏览器里被绕过；`n.category` / search-source `key` 等裸插值可逃逸出属性。
+- 依据：code-review §8.8（第二阶段审计 + 本会话 §8.8⑤ A/B 全绿）。
+- 动作：已落地 `b51b34a`（M1–M14 加固 `escapeHtml`/`jsStrInAttr`/`safeUrl` + 6 条静态闸门）。**本会话已用 jsdom 真 DOM 复刻 V1–V5**：pre VULNERABLE（6 处注入）、post CLEAN、良性数据 5/5 等价、闸门非恒真、所有 `on*` 双引号定界无活动漏洞。
+- 验收：A/B 结论归档；单测 39 passed；`pre_tree`/`post_tree` 对照留存于 `tmp_verify/`。
+
+**P0-2 服务端 market.py 三处 URL/标题裸插值**
+- 问题：`market.py:506 / :652 / :701` 的 url 未做协议白名单、title 未转义；`render.py` 的 `_safe_url` 未下沉导致 market.py 没用到。
+- 依据：code-review §1（F-01…F-03，真跑复现 `<a href="javascript:...">`、正文裸 `<svg onload=...>`）。
+- 动作：已落地 `d756141`——`safe_url` 下沉 `utils.py` 并去重三份拷贝，market.py 三处应用；R-1…R-4 同类漏网一并修。
+- 验收：12 项转义回归测试通过；端到端恶意参数实跑 payload 不落地。
+
+**P0-3 TLS 证书校验全局关闭**
+- 问题：`utils.py:267-270` `CERT_NONE` + `check_hostname=False` 被 `_http_get`/`_probe` 继承，所有榜单抓取不验证书，MITM 可篡改写入发布 HTML。
+- 依据：code-review §1（🟠 TLS）。
+- 动作：已落地 `d756141` 恢复系统默认校验。
+- 验收：33 源 × 开/关校验两轮结果集完全一致、SSL 失败 0、真回归 0。
+
+**P0-4 `deploy_ghpages.py` token 进 git argv**
+- 问题：Critical 数据流 finding #1 表面闭合（改 `Bearer` header），但同文件 push 路径（`deploy_ghpages.py:60-65`）仍把 token 塞进 `-c url...insteadOf` 的 argv，`ps` 可见。
+- 依据：code-review §5 #1、§8.2。
+- 动作：照 `refresh_deploy.py:55-58` 已示范的 `GIT_CONFIG_VALUE_0` env 注入替换 argv 注入。
+- 验收：`ps aux | grep git` 不再出现明文 token。
+
+**P0-5 `.github_token` classic PAT 回落 + 撤销令牌**
+- 问题：`deploy_ghpages.py:51-53` 仍回落消费 `.github_token`；磁盘真有一枚 40 字符 classic PAT（整账号 `repo` 权限、1 年有效、落盘技能目录）。
+- 依据：code-review §5 #2、v4.0.0 整改方案 §7①（好消息：已被 `.gitignore` 忽略、未进历史、未泄露）。
+- 动作：删除 fallback 分支；**用户到 GitHub 撤销该 token 并删除文件**；代码侧已首选 `gh auth token`。
+- 验收：代码不再读取 `.github_token`；令牌在 GitHub 侧状态为 revoked。
+
+### P1 · 合规与可审计
+
+**P1-1 私有预检门禁 skill（防复发核心）**
+- 问题：平台审核是服务端三道线，本地无法复现；通用合规器误报率极高（本跑 78 项约 28 误报）。
+- 依据：三问定案 §1（三层判定 + 私有规则集 + 回灌闭环）。
+- 动作：独立新建门禁 skill（**不并入 `skillhub-publish`**），只编码踩过的坑——🔴 BLOCK（下架教训词族、把功能描述成"解决访问限制"、`--proxy` 写成"恢复访问"）、🟡 WARN（依赖未钉版、缺 AIGC 标识、文档与代码不符）、🔵 INFO（已知误报默认静音）；通用扫描器只做粗筛 + 私有白名单过滤；publish 后拉 TRACE + 审核状态**回灌**进规则集。
+- 验收：门禁能拦 BLOCK 词族；回灌闭环可把新坑自动追加。
+
+**P1-2 声明面补全 + 发布面裁剪（治本 + 治标）**
+- 问题：声明面只覆盖 26/99 文件，ClawHub 逐文件比对必然判 mismatch。
+- 依据：v4.0.0 整改方案 §3（§10.1 已加完整模块清单；`.gitattributes` `export-ignore` 已 `git add` 生效；`.clawhubignore` 已加）。
+- 动作：已落地；**待发布后拉一次扫描验证 Tp4 是否下降**（扫描器是否读 SKILL.md 是黑盒，只能实测）。若未降，再评估拆卫星 skill（暂缓，见 §6）。
+- 验收：发布后 Tp4 条数对比报告；若持平则启动结构拆分评估。
+
+**P1-3 AIGC 标识 + 金融免责**
+- 问题：发布物缺内容标识，且页脚 `BASE_SOURCES`（Gartner/IDC…）恒定渲染、与真实数据来源（`DEFAULT_*_SOURCE`）不一致。
+- 依据：v4.0.0 整改方案 §5（页脚已实装"AI 辅助编制 / 不构成投资建议"）；code-review §4-D3（诚实性唯一被违反项）。
+- 动作：已做页脚标识 + §9.1/README 免责；**同步订正页脚两套来源名单不一致**（#8）。
+- 验收：产出 HTML 含标识；页脚来源名与真实来源一致。
+
+**P1-4 `check_xss_safe` 守护收窄 + 安全声明校准**
+- 问题：XSS 守护只查 JSON 变量裸 `</script>` 与 `href="javascript:/data:"`，对属性逃逸与正文裸 `<script>` 无感。
+- 依据：code-review #6。
+- 动作：加固 `validate_checks/keywords.py` 覆盖属性逃逸；收窄 README 安全声明（不夸大"已全部覆盖"）。
+- 验收：恶意属性逃逸样本被门禁拦下；README 声明与代码一致。
+
+### P2 · 代码健康（技术债）
+
+**P2-1 `canon_key` 下沉灭 2 个循环依赖**（性价比最高）
+- 依据：code-review §1 排障手、#10。
+- 动作：把共享原语 `canon_key` 从顶层编排模块下沉到无依赖叶子模块；消除 `leaderboard↔model_meta`、`leaderboard↔leaderboard_checks` 两环（当前靠函数内延迟 import 打破）。
+- 验收：无延迟 import；单测 39→≥39 全过。
+
+**P2-2 `cli_utils` 复用率提升（1/18）**
+- 依据：code-review §1（18 入口仅 1 个用）。
+- 动作：让既有 `cli_utils` 真正被复用，删除重复内联逻辑。
+
+**P2-3 清理死代码**：零引用 `types.py`、闲置 `errors.py` 4 工厂、使用率≈0 的 v2 兼容层。
+- 验收：无死代码告警；注释承诺与代码一致（如 `types.py` 不再自称"供 generate_site 标注签名"）。
+
+**P2-4 `leaderboard.py` 800 行拆分**
+- 依据：code-review §1（恰好 800 行自设上限；`generate()` 39 参数）。
+- 动作：先灭环（P2-1）→ 再复用（P2-2）→ 才拆 `generate()` 大函数。
+
+**P2-5 陈旧阈值三处统一**（`const.py:22`=14 / `news.py:18`=3 / 模板 `:1810` 硬编码 `>3`）
+- 依据：code-review §1-D、#9。
+- 动作：收敛到 `const.py` 单一来源。
+
+**P2-6 `leaderboard_fetch.py:35-39` 注释与值对齐 + `OVERALL_FETCH_CAP_S` 决议**
+- 依据：code-review #8、§1-D（注释称 240s，实际 180）。
+- 动作：用户定 180 或 240，代码与注释同步。
+
+**P2-7 `refresh_snapshot.py:36` 硬编码绝对路径**
+- 问题：写死 `C:/Users/elisa/WorkBuddy/2026-07-30-23-56-35/...` 且随包分发。
+- 依据：code-review §1-D。
+- 动作：改为相对路径 / 配置项，移除个人路径。
+
+### P3 · 分发与可发现性
+
+**P3-1 SKILL.md 瘦身（15.7k → ~2.3k tokens）**
+- 依据：三问定案 §3.4、§4 #4（aihot 是现成答案；ClawHub 有 8192 token 上限）。
+- 动作：slug 版保留精简入口，完整版放 GitHub；与 §10.1 声明面联动。
+
+**P3-2 `dingtalk_bot.py` 补第 3 通道**
+- 依据：三问定案 §2、§4 #3（`delivery/` 零实现，README 仅口头提及）。
+- 动作：新增钉钉 webhook 推送（≈30 行），扩展 `--channels dingtalk`。
+
+**P3-3 可选接 `aihot` 结构化新闻源**
+- 依据：三问定案 §4 #5（API 化中文源，比裸 RSS 结构化）。
+- 动作：`--news-source aihot` 可切换，默认仍走 RSS。
+
+**P3-4 改名避撞车（`ai-industry-weekly` / `ai-weekly-digest`）**
+- 依据：三问定案 §4 #6（同名 `@user_507a5056/ai-weekly` 相关度 0.1096 第一，但 12 下载/0 安装）。
+- 动作：评估后改名，避免检索同名混淆。
+
+---
+
+## 4. 实施路线图
+
+| 阶段 | 范围 | 关键项 | 出口标准 |
+|---|---|---|---|
+| **阶段一 · 安全闭环** | P0-1…P0-5 | 客户端/服务端 XSS、TLS、argv token、PAT 撤销 | 🔴 0；jsdom A/B 全绿；Go/No-Go 解除 No-Go |
+| **阶段二 · 合规可审计** | P1-1…P1-4 | 门禁 skill、发布实测验证 Tp4、标识校准 | 门禁上线；发布后扫描对比报告 |
+| **阶段三 · 代码健康** | P2-1…P2-7 | 灭环、清死代码、拆大文件、阈值统一 | Clean Code 红项 6→0 |
+| **阶段四 · 分发增长** | P3-1…P3-4 | 瘦身、钉钉、aihot、改名 | 加载成本降；通道补齐 |
+
+**建议顺序**：P0 全闭环（发布前置）→ P1 门禁（防复发）→ P2 低风险债优先（P2-1 性价比最高）→ P3 增长项可并行。
+
+**发布动作**：bump 版本号（`SKILL.md` frontmatter `version` + `metadata.version`、`manifest.json` `version` 三处 `3.6.1`→`4.0.0`）+ 写 `CHANGELOG` v4.0.0 条目；**发布后拉一次扫描结果做对比**（验证 §3 P1-2）。
+
+---
+
+## 5. 关键实施建议
+
+1. **门禁回灌闭环是最大杠杆**：通用合规器走不通（误报率太高），只有你自己的私有门禁 + 绑定账号历史的回灌能做到"把痛点固化成机制"。独立于 `skillhub-publish`，被 automation 周期调用。
+2. **自动化巡检**：沿用既有双周巡检习惯，把"门禁 + 安全项复跑 + Tp4 对比"纳入 automation，不靠人记。
+3. **验证口径（已被本会话沉淀进 `static-html-injection-audit` 技能）**：
+   - 客户端模板必须做 **jsdom DOM 级 PoC**（产物里看不到注入元素，因卡片是 JS 拼的）；
+   - 回归闸门必须证 **非恒真**（pre 触发、post 干净，双判）；
+   - 改动前后 **良性数据等价性**（转义函数对良性输入须为 no-op）。
+4. **诚实性优先**：文档与代码不符本身就是雷区（审核语义理解会读叙事）。统一口径为「本地执行 + 联网取数 + 用户自持托管（BYO hosting）」，不为了"不依赖外部网站"砍掉 GitHub Pages 这个 `view_url` 唯一来源。
+
+---
+
+## 6. 风险与待决策事项
+
+| 项 | 性质 | 谁定 |
+|---|---|---|
+| 撤销 classic PAT + 删 `.github_token`（P0-5） | 只有用户能做 | **你** |
+| bump 版本号到 v4.0.0 | 发布动作 | **你** |
+| 发布后拉扫描验证 Tp4 是否降；若不降是否拆卫星 skill | 结构决策（暂缓，同名矩阵 0 安装未验证） | 你 + 我 |
+| `cn_leaderboard_snapshot.json` 是否真随包分发 | 功能取舍（被 `.gitignore` 排除但代码 8 处引用兜底） | **你** |
+| `OVERALL_FETCH_CAP_S` 180 vs 240 | 抓取成功率 | 你定 + 我改 |
+| 外部网站 / 中心化周报集成 | **已定：不做**（增益≈0、风险从零变你担责） | 已定 |
+
+---
+
+## 7. 验收清单（Definition of Done）
+
+- [ ] 🔴 0：3 处 XSS 全修（服务端+客户端）、TLS 恢复、argv token 消除、classic PAT 撤销
+- [ ] 🟠 0 未闭合：门禁上线、声明面发布实测、AIGC/免责标识齐备
+- [ ] 单测 ≥39 passed；端到端质量门禁 25/25；合规门禁无 BLOCKER/WARN
+- [ ] jsdom A/B：pre VULNERABLE（结构注入 >0）/ post CLEAN（0）
+- [ ] Clean Code 红项 6→0；无循环依赖延迟 import；无零引用模块
+- [ ] SKILL.md slug 版 ≤ ~8k tokens；钉钉通道可推送
+- [ ] `git archive HEAD` 发布面 0 泄漏敏感文件；声明面 0 遗漏
+- [ ] Go/No-Go → 🟢，方可发布新一轮
