@@ -82,11 +82,12 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 - 动作：独立新建门禁 skill `ai-weekly-publish-gate`（**不并入 `skillhub-publish`**），只编码踩过的坑——🔴 BLOCK（下架教训词族、把功能描述成"解决访问限制"、`--proxy` 写成"恢复访问"）、🟡 WARN（依赖未钉版、缺 AIGC 标识、文档与代码不符）、🔵 INFO（已知误报默认静音）；通用扫描器只做粗筛 + 私有白名单过滤；publish 后拉 TRACE + 审核状态**回灌**进规则集（`--learn` 写回 `gate_feedback.json`：learned_blockers 作额外 BLOCKER、whitelist 静音已知误报）。`compliance_check.py` 重写：新增回灌闭环、白名单静音、`check_dep_pinning`（依赖钉版 WARN）、INFO 默认静音、私有白名单过滤。
 - 验收：门禁能拦 BLOCK 词族；回灌闭环可把新坑自动追加；11 项 `test_p1_guards.py` 全绿、全仓 100 文件扫描 0 BLOCKER/0 WARN（exit 0）；全量测试 50 passed。
 
-**P1-2 声明面补全 + 发布面裁剪（治本 + 治标）**
+**P1-2 声明面补全 + 发布面裁剪（治本 + 治标）** ✅ **已完成（2026-09-25 ClawHub 实测）**
 - 问题：声明面只覆盖 26/99 文件，ClawHub 逐文件比对必然判 mismatch。
 - 依据：v4.0.0 整改方案 §3（§10.1 已加完整模块清单；`.gitattributes` `export-ignore` 已 `git add` 生效；`.clawhubignore` 已加）。
-- 动作：已发布（2026-09-25）——v4.0.0 bump（`a77e023`）+ SkillHub 发布（`versionId 375389`，待审）+ GitHub Release v4.0.0；发布前门禁误报已修（`aaa19a0`：扫描循环排除 dev-only 文件 + 将其排除出发布包，避免字面「翻墙」负面样例随包分发）。⚠️ **Tp4 量化受阻（黑盒）**：① Tp4 是 ClawHub 扫描项，本环境仅 `skillhub`/`oc-skills`（同一 SkillHub CLI），无独立 ClawHub CLI，无法发 ClawHub 或拉其扫描报告；② SkillHub 三线审核（内容合规 / 科恩安全扫描 / 云鼎 TRACE）待审中，评测 API 暂返回 `skill not found`。故「瘦身是否降低 Tp4」暂无法量化，待 ClawHub 发布/扫描或 SkillHub 审核出报告后补测。若持平再评估拆卫星 skill（暂缓，见 §6）。
-- 验收：✅ SkillHub 发布成功（fileCount 98，待审）；⏳ Tp4 条数对比报告待补（受阻如上）；若后续持平则启动结构拆分评估。
+- 动作：已发布（2026-09-25）——v4.0.0 bump（`a77e023`）+ SkillHub 发布（`versionId 375389`，待审）+ GitHub Release v4.0.0 + **ClawHub 发布 v4.0.0（fileCount 91，已上线）**；发布前门禁误报已修（`aaa19a0`：扫描循环排除 dev-only 文件 + 将其排除出发布包，避免字面「翻墙」负面样例随包分发）。
+- **Tp4 量化（ClawHub 实测，2026-09-25）**：从 ClawHub CLI（npx 缓存 v0.23.3）拉取 v3.6.1 与 v4.0.0 扫描报告对比——**TP4 条数 1（已降级 benign）→ 0**；clawscan verdict **suspicious → benign**（摘要明确「能力与声明目的一致」）。SKILL.md 瘦身**未引发 TP4 回升**，整包连贯性反而更好，P1-2 治本目标达成。**⚠️ 两点如实记录**：① v4.0.0 的 `skillspector.json` 为 null（NVIDIA SkillSpector 该版本未产出结果，服务端缺口，非代码回归）——故 v3.6.1 的 23 条 MCP Tool Poisoning 维度**无法在 v4.0.0 复核**；② static-analysis 在 v4.0.0 反而报 2 条，但均经核对为**注释误报**（a. `setup_pages_source.sh:9` 用法示例注释里 `$env:GITHUB_TOKEN="<fine-grained-token>"` 示例，含占位、无真实凭据；b. `utils.py:265` 文档注释描述「历史实现曾关闭校验」，实际代码 `utils.py:277` 已改 `ssl.create_default_context()` 恢复默认校验，P0-3 真修到位）。即真实安全面改善（TLS 真恢复），仅扫描器被注释字面触发。若后续要彻底清零 static 维度，需改注释措辞（去 `check_hostname = False` / `GITHUB_TOKEN="..."` 字面）。
+- 验收：✅ ClawHub 发布成功（fileCount 91）+ SkillHub 发布成功（fileCount 98，待审）；✅ **Tp4 实测 1→0、verdict suspicious→benign**；⚠️ skillspector 维度因服务端 null 未复核、static 2 条为注释误报（可选清注释）。
 
 **P1-3 AIGC 标识 + 金融免责**
 - 问题：发布物缺内容标识，且页脚 `BASE_SOURCES`（Gartner/IDC…）恒定渲染、与真实数据来源（`DEFAULT_*_SOURCE`）不一致。
@@ -167,7 +168,7 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 
 **建议顺序**：P0 全闭环（发布前置）→ P1 门禁（防复发）→ P2 低风险债优先（P2-1 性价比最高）→ P3 增长项可并行。
 
-**发布动作**：bump 已完成（2026-09-25，commit `a77e023` + tag `v4.0.0` + GitHub Release）；SkillHub 发布已完成（`versionId 375389`，待审）；**扫描对比待补**（Tp4 量化受阻，见 §3 P1-2）。
+**发布动作**：bump 已完成（2026-09-25，commit `a77e023` + tag `v4.0.0` + GitHub Release）；SkillHub 发布已完成（`versionId 375389`，待审）；**ClawHub 发布 v4.0.0 已完成（fileCount 91，已上线），Tp4 实测 1→0、verdict suspicious→benign**（详见 §3 P1-2）。
 
 ---
 
@@ -190,10 +191,10 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 | 撤销 classic PAT + 删 `.github_token`（P0-5） | ✅ 已完成（2026-09-25 撤销令牌+删文件+代码断根 `1911d1b`） | 已完成 |
 | 私有预检门禁 skill 上线（P1-1） | ✅ 已完成（2026-09-25 落地 `1435750` + 独立 skill `ai-weekly-publish-gate`） | 已完成 |
 | XSS 守护加固 + 页脚来源对齐（P1-3#8/P1-4） | ✅ 已完成（2026-09-25 `1435750`） | 已完成 |
-| 发布后拉扫描验证 Tp4 是否降（P1-2） | 🟡 已发 SkillHub（v4.0.0, versionId 375389, 待审）；Tp4 量化受阻：无 ClawHub CLI + SkillHub 审核未出报告 | 你 + 我 |
+| 发布后拉扫描验证 Tp4 是否降（P1-2） | ✅ ClawHub 发布 v4.0.0（fileCount 91，已上线）+ SkillHub 发布（versionId 375389，待审）；**Tp4 实测 1→0、verdict suspicious→benign**（skillspector 维度因服务端 null 未复核，static 2 条为注释误报） | 已完成 |
 | bump 版本号到 v4.0.0 | ✅ 已完成（2026-09-25，commit `a77e023` + tag v4.0.0 + GitHub Release） | 已完成 |
 | P2 代码健康 7 项（P2-1…P2-7） | ✅ 已完成（2026-09-25 落地 `1b700c4`） | 已完成 |
-| 发布后拉扫描验证 Tp4 是否降；若不降是否拆卫星 skill | 结构决策（暂缓，同名矩阵 0 安装未验证） | 你 + 我 |
+| 发布后拉扫描验证 Tp4 是否降；若不降是否拆卫星 skill | ✅ 已实测：Tp4 1→0（未降），无需拆卫星 skill；skillspector 维度因服务端 null 未复核 | 已完成 |
 | `cn_leaderboard_snapshot.json` 是否真随包分发 | 功能取舍（被 `.gitignore` 排除但代码 8 处引用兜底） | **你** |
 | `OVERALL_FETCH_CAP_S` 180 vs 240 | 抓取成功率 | 你定 + 我改 |
 | 外部网站 / 中心化周报集成 | **已定：不做**（增益≈0、风险从零变你担责） | 已定 |
@@ -203,10 +204,10 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 ## 7. 验收清单（Definition of Done）
 
 - [x] 🔴 0：3 处 XSS 全修（服务端+客户端）、TLS 恢复、argv token 消除（env 注入，`1911d1b`）、classic PAT 撤销（用户已撤销+删文件）
-- [x] 🟠 门禁上线（P1-1 `1435750` + 独立 skill `ai-weekly-publish-gate`）、XSS 守护加固（P1-4 `1435750`）、AIGC/免责标识齐备（P1-3）；P1-2 已发 SkillHub（待审），Tp4 量化待补（无 ClawHub CLI + SkillHub 审核未出报告）
+- [x] 🟠 门禁上线（P1-1 `1435750` + 独立 skill `ai-weekly-publish-gate`）、XSS 守护加固（P1-4 `1435750`）、AIGC/免责标识齐备（P1-3）；P1-2 已发 SkillHub（待审）+ ClawHub 发布 v4.0.0（已上线），**Tp4 实测 1→0、verdict suspicious→benign**（skillspector 维度服务端 null 未复核、static 2 条注释误报）
 - [x] 单测 50 passed（11 新 + 39 旧）；合规门禁无 BLOCKER/WARN（全仓 100 文件 exit 0）
 - [ ] jsdom A/B：pre VULNERABLE（结构注入 >0）/ post CLEAN（0）— P0 已归档，本轮未重跑
 - [x] Clean Code 红项 6→0；无循环依赖延迟 import（P2-1 `canon.py` 叶子化）；无零引用模块（P2-3 删 `types.py` + `errors.py` 4 工厂）；`leaderboard.py` 725→592 行（P2-4 拆 `leaderboard_snapshot.py`）；阈值单一来源 `const.py`（P2-5）；去硬编码路径（P2-7 `AIWEEKLY_WS_SNAPSHOT`）— 全部 `1b700c4`
 - [x] SKILL.md slug 版 ≤ ~8k tokens（实际约 2.6k，`b505241`）；钉钉通道可推送（P3-2 待做）
 - [ ] `git archive HEAD` 发布面 0 泄漏敏感文件；声明面 0 遗漏
-- [ ] Go/No-Go → 🟢（P1-2 已发 SkillHub 待审；Tp4 量化待补，待 ClawHub 扫描 / SkillHub 审核出报告后判定）
+- [ ] Go/No-Go → 🟢（P1-2 已发 SkillHub 待审 + ClawHub 发布 v4.0.0 已上线；**Tp4 实测 1→0、verdict suspicious→benign**，skillspector 维度因服务端 null 未复核）
