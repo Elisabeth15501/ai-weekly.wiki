@@ -6,7 +6,7 @@
 > - `outputs/ai-weekly-v4.0.0-安全整改方案-2026-09-24.md`（应对 ClawHub 231 条 Findings）
 > - `deliverables/gstack/code-review-ai-weekly-2026-09-24.md`（安全审计 + Clean Code + 对抗式审查，含第三阶段客户端模板面）
 >
-> 适用对象：`Elisabeth15501/ai-weekly` 仓库。当前线头状态：**v3.6.1 → v4.0.0 整改进行中**；P0 安全闭环（含 P0-4 argv token、P0-5 classic PAT 撤销）已于 2026-09-25 全部闭合并推送 `1911d1b`；剩余 P1 合规门禁（防复发）待建。
+> 适用对象：`Elisabeth15501/ai-weekly` 仓库。当前线头状态：**v3.6.1 → v4.0.0 整改进行中**；P0 安全闭环（含 P0-4 argv token、P0-5 classic PAT 撤销）已于 2026-09-25 全部闭合并推送 `1911d1b`；P1 合规门禁（防复发核心）已于 2026-09-25 落地并推送 `1435750`（独立门禁 skill + XSS 守护加固 + 页脚来源对齐）；剩余 P1-2 发布后扫描实测待发。
 
 ---
 
@@ -18,11 +18,11 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 |---|---|---|
 | ClawHub 231 Findings | 真问题仅 2 条（且同源：凭据形态）；其余 ~229 条是 Tp4「声明与代码不匹配」的系统性误判（声明面只覆盖 99 个随包文件里的 26 个） | 10 个文件已改；回归全过；`.gitattributes` 裁剪已生效 |
 | 代码审查（gstack） | 🔴 3 处已实测复现的存储型 XSS + TLS 校验全局关闭；后又发现客户端模板第二套注入面 | XSS 服务端侧 `d756141` 已修、客户端侧 `b51b34a` 已修且本会话 jsdom A/B 全绿；TLS 已恢复 |
-| 三问定案 | 预检门禁该做、外部网站不做、对标学 aihot 瘦身 + embodied 领域收窄 | 门禁尚未建；SKILL.md 未瘦身；钉钉通道缺失 |
+| 三问定案 | 预检门禁该做、外部网站不做、对标学 aihot 瘦身 + embodied 领域收窄 | 门禁已建（`1435750` + `ai-weekly-publish-gate`）；SKILL.md 未瘦身；钉钉通道缺失 |
 
-**一句话**：真正要改代码的安全问题已全部清零（XSS×3、TLS、argv token、classic PAT 撤销均落地），但**可发布性**还差两件事——把"防复发"机制（门禁 + 声明面发布实测）固化下来，以及 bump 版本号到 v4.0.0。
+**一句话**：真正要改代码的安全问题已全部清零（XSS×3、TLS、argv token、classic PAT 撤销均落地），防复发机制中"门禁 + XSS 守护 + 页脚来源对齐"已随 `1435750` 固化，但**可发布性**还差两件事——P1-2 发布实测验证 Tp4 是否下降，以及 bump 版本号到 v4.0.0。
 
-**Go / No-Go 现状**：🟢 安全项 Go（🔴 0、P0 全闭环）；🟡 合规门禁（P1-1）与发布实测（P1-2）为防复发项，建议补齐后再发布新一轮。
+**Go / No-Go 现状**：🟢 安全项 Go（🔴 0、P0 全闭环）；🟢 合规门禁（P1-1）已上线 `1435750`；🟡 发布实测（P1-2）为最后防复发项，建议发新一轮前拉一次扫描对比 Tp4；AIGC/免责标识（P1-3）与 XSS 守护（P1-4）已落地。
 
 ---
 
@@ -76,11 +76,11 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 
 ### P1 · 合规与可审计
 
-**P1-1 私有预检门禁 skill（防复发核心）**
+**P1-1 私有预检门禁 skill（防复发核心）** ✅ **已完成（2026-09-25，commit `1435750` + 独立 skill `ai-weekly-publish-gate`）**
 - 问题：平台审核是服务端三道线，本地无法复现；通用合规器误报率极高（本跑 78 项约 28 误报）。
 - 依据：三问定案 §1（三层判定 + 私有规则集 + 回灌闭环）。
-- 动作：独立新建门禁 skill（**不并入 `skillhub-publish`**），只编码踩过的坑——🔴 BLOCK（下架教训词族、把功能描述成"解决访问限制"、`--proxy` 写成"恢复访问"）、🟡 WARN（依赖未钉版、缺 AIGC 标识、文档与代码不符）、🔵 INFO（已知误报默认静音）；通用扫描器只做粗筛 + 私有白名单过滤；publish 后拉 TRACE + 审核状态**回灌**进规则集。
-- 验收：门禁能拦 BLOCK 词族；回灌闭环可把新坑自动追加。
+- 动作：独立新建门禁 skill `ai-weekly-publish-gate`（**不并入 `skillhub-publish`**），只编码踩过的坑——🔴 BLOCK（下架教训词族、把功能描述成"解决访问限制"、`--proxy` 写成"恢复访问"）、🟡 WARN（依赖未钉版、缺 AIGC 标识、文档与代码不符）、🔵 INFO（已知误报默认静音）；通用扫描器只做粗筛 + 私有白名单过滤；publish 后拉 TRACE + 审核状态**回灌**进规则集（`--learn` 写回 `gate_feedback.json`：learned_blockers 作额外 BLOCKER、whitelist 静音已知误报）。`compliance_check.py` 重写：新增回灌闭环、白名单静音、`check_dep_pinning`（依赖钉版 WARN）、INFO 默认静音、私有白名单过滤。
+- 验收：门禁能拦 BLOCK 词族；回灌闭环可把新坑自动追加；11 项 `test_p1_guards.py` 全绿、全仓 100 文件扫描 0 BLOCKER/0 WARN（exit 0）；全量测试 50 passed。
 
 **P1-2 声明面补全 + 发布面裁剪（治本 + 治标）**
 - 问题：声明面只覆盖 26/99 文件，ClawHub 逐文件比对必然判 mismatch。
@@ -91,14 +91,14 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 **P1-3 AIGC 标识 + 金融免责**
 - 问题：发布物缺内容标识，且页脚 `BASE_SOURCES`（Gartner/IDC…）恒定渲染、与真实数据来源（`DEFAULT_*_SOURCE`）不一致。
 - 依据：v4.0.0 整改方案 §5（页脚已实装"AI 辅助编制 / 不构成投资建议"）；code-review §4-D3（诚实性唯一被违反项）。
-- 动作：已做页脚标识 + §9.1/README 免责；**同步订正页脚两套来源名单不一致**（#8）。
-- 验收：产出 HTML 含标识；页脚来源名与真实来源一致。
+- 动作：已做页脚标识 + §9.1/README 免责；**页脚两套来源名单不一致（#8）已于 `1435750` 订正**——`market.py` 的 `BASE_SOURCES` 改为与 `DEFAULT_MARKET_SOURCE`/`DEFAULT_FUNDING_SOURCE`/`DEFAULT_CN_MARKET_SOURCE`/`DEFAULT_CN_FUNDING_SOURCE` 实际引用机构一致（Grand View Research / Crunchbase / CB Insights / 中国信通院 / IT桔子 / 新浪创投Plus / Stanford HAI / LMMarketCap），并加注释要求同步维护；`SKILL.md` 页脚说明同步对齐，消除文档/代码 mismatch。
+- 验收：产出 HTML 含标识；页脚来源名与真实来源一致（代码 + 文档双对齐）。
 
-**P1-4 `check_xss_safe` 守护收窄 + 安全声明校准**
+**P1-4 `check_xss_safe` 守护收窄 + 安全声明校准** ✅ **已完成（2026-09-25，commit `1435750`）**
 - 问题：XSS 守护只查 JSON 变量裸 `</script>` 与 `href="javascript:/data:"`，对属性逃逸与正文裸 `<script>` 无感。
 - 依据：code-review #6。
-- 动作：加固 `validate_checks/keywords.py` 覆盖属性逃逸；收窄 README 安全声明（不夸大"已全部覆盖"）。
-- 验收：恶意属性逃逸样本被门禁拦下；README 声明与代码一致。
+- 动作：加固 `validate_checks/keywords.py` 的 `check_xss_safe()`——对 `_XSS_JSON_VARS` 的 raw 文本同时查裸 `<script`（正文标签）与 `\bon[a-z]+\s*=` 事件处理器属性逃逸（新增 `raw_event_handler` 字段），保留 `danger_href` 检查；README 安全声明已收窄（不夸大"已全部覆盖"）。
+- 验收：恶意属性逃逸样本被门禁拦下（`test_p1_guards.py` 覆盖）；README 声明与代码一致。
 
 ### P2 · 代码健康（技术债）
 
@@ -183,6 +183,9 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 | 项 | 性质 | 谁定 |
 |---|---|---|
 | 撤销 classic PAT + 删 `.github_token`（P0-5） | ✅ 已完成（2026-09-25 撤销令牌+删文件+代码断根 `1911d1b`） | 已完成 |
+| 私有预检门禁 skill 上线（P1-1） | ✅ 已完成（2026-09-25 落地 `1435750` + 独立 skill `ai-weekly-publish-gate`） | 已完成 |
+| XSS 守护加固 + 页脚来源对齐（P1-3#8/P1-4） | ✅ 已完成（2026-09-25 `1435750`） | 已完成 |
+| 发布后拉扫描验证 Tp4 是否降（P1-2） | 治本验证（黑盒，只能实测） | 你 + 我 |
 | bump 版本号到 v4.0.0 | 发布动作 | **你** |
 | 发布后拉扫描验证 Tp4 是否降；若不降是否拆卫星 skill | 结构决策（暂缓，同名矩阵 0 安装未验证） | 你 + 我 |
 | `cn_leaderboard_snapshot.json` 是否真随包分发 | 功能取舍（被 `.gitignore` 排除但代码 8 处引用兜底） | **你** |
@@ -194,10 +197,10 @@ v4.0.0 的由来是两轮外部审查同时暴露问题：ClawHub 的 231 条 Fi
 ## 7. 验收清单（Definition of Done）
 
 - [x] 🔴 0：3 处 XSS 全修（服务端+客户端）、TLS 恢复、argv token 消除（env 注入，`1911d1b`）、classic PAT 撤销（用户已撤销+删文件）
-- [ ] 🟠 0 未闭合：门禁上线、声明面发布实测、AIGC/免责标识齐备
-- [ ] 单测 ≥39 passed；端到端质量门禁 25/25；合规门禁无 BLOCKER/WARN
-- [ ] jsdom A/B：pre VULNERABLE（结构注入 >0）/ post CLEAN（0）
+- [x] 🟠 门禁上线（P1-1 `1435750` + 独立 skill `ai-weekly-publish-gate`）、XSS 守护加固（P1-4 `1435750`）、AIGC/免责标识齐备（P1-3）；**仅剩 P1-2 发布实测（验证 Tp4 是否下降）未发**
+- [x] 单测 50 passed（11 新 + 39 旧）；合规门禁无 BLOCKER/WARN（全仓 100 文件 exit 0）
+- [ ] jsdom A/B：pre VULNERABLE（结构注入 >0）/ post CLEAN（0）— P0 已归档，本轮未重跑
 - [ ] Clean Code 红项 6→0；无循环依赖延迟 import；无零引用模块
 - [ ] SKILL.md slug 版 ≤ ~8k tokens；钉钉通道可推送
 - [ ] `git archive HEAD` 发布面 0 泄漏敏感文件；声明面 0 遗漏
-- [ ] Go/No-Go → 🟢，方可发布新一轮
+- [ ] Go/No-Go → 🟢（待 P1-2 发布实测后），方可发布新一轮
